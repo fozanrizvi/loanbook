@@ -1,0 +1,17 @@
+# .NET
+bin/
+obj/
+*.user
+.vs/
+
+# Node
+node_modules/
+dist/
+
+# Local env
+.env
+*.local
+
+# OS
+.DS_Store
+Thumbs.db
