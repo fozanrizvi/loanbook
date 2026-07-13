@@ -52,7 +52,7 @@ public static class ScheduleGenerator
         IReadOnlyList<FacilityEvent> events,
         BenchmarkCurve? curve = null)
     {
-        Validate(terms, events);
+        FacilityInvariants.Check(terms, events);
 
         var boundaries = PaymentDates(terms);
         var sortedEvents = events.OrderBy(e => e.Date).ToList();
@@ -135,40 +135,10 @@ public static class ScheduleGenerator
     {
         while (index < events.Count && events[index].Date <= date)
         {
-            var e = events[index];
-            balance = e.Type switch
-            {
-                FacilityEventType.Draw when balance + e.Amount > terms.Commitment =>
-                    throw new InvalidOperationException(
-                        $"Draw of {e.Amount} on {e.Date:O} exceeds commitment {terms.Commitment} (balance {balance})"),
-                FacilityEventType.Draw => balance + e.Amount,
-                FacilityEventType.Paydown when e.Amount > balance =>
-                    throw new InvalidOperationException(
-                        $"Paydown of {e.Amount} on {e.Date:O} exceeds outstanding balance {balance}"),
-                FacilityEventType.Paydown => balance - e.Amount,
-                _ => throw new ArgumentOutOfRangeException(nameof(events), e.Type, null),
-            };
+            balance = FacilityInvariants.Apply(terms, balance, events[index]);
             index++;
         }
 
         return index;
-    }
-
-    private static void Validate(FacilityTerms terms, IReadOnlyList<FacilityEvent> events)
-    {
-        if (terms.Commitment <= 0)
-            throw new ArgumentException($"Commitment must be positive, was {terms.Commitment}", nameof(terms));
-        if (terms.MaturityDate <= terms.OriginationDate)
-            throw new ArgumentException(
-                $"Maturity {terms.MaturityDate:O} must follow origination {terms.OriginationDate:O}", nameof(terms));
-
-        foreach (var e in events)
-        {
-            if (e.Amount <= 0)
-                throw new ArgumentException($"{e.Type} on {e.Date:O} must have a positive amount, was {e.Amount}", nameof(events));
-            if (e.Date < terms.OriginationDate || e.Date >= terms.MaturityDate)
-                throw new ArgumentException(
-                    $"{e.Type} on {e.Date:O} falls outside [{terms.OriginationDate:O}, {terms.MaturityDate:O})", nameof(events));
-        }
     }
 }
